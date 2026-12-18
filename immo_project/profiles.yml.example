@@ -1,0 +1,24 @@
+# Ta connexion au warehouse. Copie ce fichier en profiles.yml, dans ce même dossier :
+#   cp profiles.yml.example profiles.yml
+# dbt lit profiles.yml dans le dossier d'où tu le lances (celui-ci), puis dans ~/.dbt/.
+# Il reste sur ta machine : le .gitignore du repo l'écarte de git.
+
+immo_project:
+  target: dev                      # 🦆 Track DuckDB : remplace dev par duckdb
+  outputs:
+
+    # ---- Track BigQuery (référence) ----
+    dev:
+      type: bigquery
+      method: oauth                # gcloud auth application-default login
+      project: TON_PROJECT_ID
+      dataset: immo                # le début du nom de tes datasets : dbt créera immo_staging, immo_intermediate, immo_marts
+      location: EU                 # la MÊME location partout (datasets, bq load)
+      threads: 4
+
+    # ---- Track DuckDB (100 % local) ----
+    duckdb:
+      type: duckdb
+      path: ../data/immo.duckdb    # relatif à ce dossier → <ton repo>/data/immo.duckdb
+      schema: immo                 # le début du nom de tes schémas : immo_staging, immo_intermediate, immo_marts
+      threads: 4

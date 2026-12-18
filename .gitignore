@@ -1,0 +1,32 @@
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+# uv.lock, lui, se commite : il fixe les versions exactes de dbt
+
+# dbt
+immo_project/target/
+immo_project/dbt_packages/
+immo_project/logs/
+logs/
+# identifiant anonyme que dbt écrit à côté de profiles.yml
+.user.yml
+
+# Données (jamais dans git — elles vivent dans le lake / warehouse)
+data/
+*.csv
+*.csv.gz
+*.duckdb
+*.duckdb.wal
+
+# Secrets : jamais dans git
+*.json
+!immo_project/**/fixtures/*.json
+profiles.yml
+key*.json
+.env
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/

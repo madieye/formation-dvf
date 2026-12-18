@@ -1,0 +1,66 @@
+# CI dbt (module P5, chantier 6) : vérifie le CODE de ton projet à chaque PR, pas tes données.
+#
+# Ce qu'elle fait, sans secret ni donnée :
+#   🦆 Track DuckDB : dbt build --empty --exclude tag:donnees sur des tables brutes vides. Chaque modèle est construit à vide,
+#      chaque test tourne : une colonne mal nommée, un ref() cassé, un YAML invalide, un unit test qui
+#      échoue font échouer la CI.
+#   Track BigQuery : dbt parse. Sans connexion à BigQuery, dbt vérifie les ref(), le Jinja et le YAML,
+#      pas le SQL.
+#
+# Ce qu'elle ne fait pas : tester tes données. Sur une table vide, unique et not_null passent toujours.
+# En entreprise, la CI teste aussi la donnée, avec un compte de service et des secrets. On l'a laissé de
+# côté ici, et ce sera pour une prochaine formation.
+#
+# DÉSACTIVÉE PAR DÉFAUT. Pour l'activer (P5), remplace `workflow_dispatch` par `pull_request`.
+
+name: dbt CI
+
+on:
+  workflow_dispatch:   # → remplace par : pull_request
+
+jobs:
+  dbt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installer uv
+        uses: astral-sh/setup-uv@v5
+
+      # Les versions exactes de ton uv.lock : la CI vérifie ce que tu as construit.
+      - name: Installer dbt
+        run: uv sync --locked
+
+      - name: Vérifier le projet dbt
+        run: |
+          if uv run python -c "import dbt.adapters.duckdb" 2>/dev/null; then
+            echo "Track DuckDB : dbt build --empty"
+            cat > immo_project/profiles.yml <<'PROFIL'
+          immo_project:
+            target: ci
+            outputs:
+              ci:
+                type: duckdb
+                path: ../data/immo.duckdb
+                schema: immo
+                threads: 4
+          PROFIL
+            mkdir -p data
+            uv run python .github/ci/creer_tables_vides.py
+            cd immo_project && uv run dbt deps && uv run dbt build --empty --exclude tag:donnees
+          else
+            echo "Track BigQuery : dbt parse (sans connexion, donc sans le SQL)"
+            cat > immo_project/profiles.yml <<'PROFIL'
+          immo_project:
+            target: ci
+            outputs:
+              ci:
+                type: bigquery
+                method: oauth
+                project: ci-sans-connexion
+                dataset: immo
+                location: EU
+                threads: 1
+          PROFIL
+            cd immo_project && uv run dbt deps && uv run dbt parse
+          fi
